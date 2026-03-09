@@ -1,0 +1,294 @@
+-- Rayfield
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+Name = "Rivals Hub",
+LoadingTitle = "Rivals Script",
+LoadingSubtitle = "Thanks for using",
+ConfigurationSaving = {Enabled = false}
+})
+
+local MainTab = Window:CreateTab("Main")
+local ESPTab = Window:CreateTab("ESP")
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local mouse = player:GetMouse()
+
+local Aimbot = false
+local TeleportEnemy = false
+local Wallbang = false
+local ESP = false
+
+local Smoothness = 0.15
+local TeleportHeight = 13
+
+local Target = nil
+local AimbotSpeed = 0.15
+
+-- Aimbot Speed Function
+function SetAimbotSpeed(speed)
+AimbotSpeed = speed
+end
+
+-- Aimbot Toggle
+MainTab:CreateToggle({
+Name = "Aimbot(might not working)",
+CurrentValue = false,
+Callback = function(Value)
+Aimbot = Value
+end
+})
+
+-- Teleport Toggle
+MainTab:CreateToggle({
+Name = "Teleport Above Enemy",
+CurrentValue = false,
+Callback = function(Value)
+TeleportEnemy = Value
+end
+})
+
+-- Aimbot V1 Toggle
+MainTab:CreateToggle({
+Name = "Aimbot V1",
+CurrentValue = false,
+Callback = function(Value)
+Wallbang = Value
+end
+})
+
+-- Smoothness Slider
+MainTab:CreateSlider({
+Name = "Aimbot Smoothness",
+Range = {0.05,0.30},
+Increment = 0.01,
+CurrentValue = 0.15,
+Callback = function(Value)
+Smoothness = Value
+end
+})
+
+-- Teleport Height Slider
+MainTab:CreateSlider({
+Name = "Teleport Height",
+Range = {6,25},
+Increment = 1,
+CurrentValue = 13,
+Callback = function(Value)
+TeleportHeight = Value
+end
+})
+
+-- ESP FUNCTIONS
+local function addESP(char)
+
+if not char then return end
+
+if not char:FindFirstChild("Highlight") then
+
+local highlight = Instance.new("Highlight")
+highlight.FillColor = Color3.fromRGB(255,0,0)
+highlight.OutlineColor = Color3.fromRGB(255,255,255)
+highlight.Parent = char
+
+end
+
+end
+
+local function removeESP(char)
+
+if not char then return end
+
+local h = char:FindFirstChild("Highlight")
+
+if h then
+h:Destroy()
+end
+
+end
+
+-- ESP Toggle
+ESPTab:CreateToggle({
+Name = "Player ESP",
+CurrentValue = false,
+Callback = function(Value)
+
+ESP = Value
+
+for _,v in pairs(Players:GetPlayers()) do
+
+if v ~= player then
+
+if v.Character then
+
+if ESP then
+addESP(v.Character)
+else
+removeESP(v.Character)
+end
+
+end
+
+v.CharacterAdded:Connect(function(char)
+
+if ESP then
+task.wait(0.3)
+addESP(char)
+end
+
+end)
+
+end
+
+end
+
+end
+})
+
+-- Player Join
+Players.PlayerAdded:Connect(function(v)
+
+if v == player then return end
+
+v.CharacterAdded:Connect(function(char)
+
+if ESP then
+task.wait(0.3)
+addESP(char)
+end
+
+end)
+
+end)
+
+-- Player Leave
+Players.PlayerRemoving:Connect(function(v)
+
+if v.Character then
+removeESP(v.Character)
+end
+
+end)
+
+-- TARGET VALIDATION
+local function isTargetValid(t)
+
+if not t then return false end
+if not t.Character then return false end
+
+local humanoid = t.Character:FindFirstChild("Humanoid")
+local head = t.Character:FindFirstChild("Head")
+
+if not humanoid or humanoid.Health <= 0 then
+return false
+end
+
+if not head then
+return false
+end
+
+return true
+
+end
+
+-- Target Finder
+local function getFightTarget()
+
+local closest = nil
+local shortest = math.huge
+
+local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+
+if not myRoot then return nil end
+
+for _,v in pairs(Players:GetPlayers()) do
+
+if v ~= player and v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
+
+local humanoid = v.Character:FindFirstChild("Humanoid")
+
+if humanoid and humanoid.Health > 0 then
+
+local enemyRoot = v.Character.HumanoidRootPart
+local distance = (myRoot.Position - enemyRoot.Position).Magnitude
+
+if distance < shortest then
+shortest = distance
+closest = v
+end
+
+end
+end
+end
+
+return closest
+
+end
+
+-- AIMBOT LOOP
+RunService.RenderStepped:Connect(function()
+
+if not Aimbot then return end
+if not player.Character then return end
+
+if not isTargetValid(Target) then
+Target = getFightTarget()
+end
+
+if Target and Target.Character and Target.Character:FindFirstChild("Head") then
+
+local targetPos = Target.Character.Head.Position
+local newCFrame = CFrame.new(camera.CFrame.Position, targetPos)
+
+camera.CFrame = camera.CFrame:Lerp(newCFrame, Smoothness)
+
+end
+
+end)
+
+-- TELEPORT LOOP
+RunService.Heartbeat:Connect(function()
+
+if not TeleportEnemy then return end
+if not player.Character then return end
+
+if not isTargetValid(Target) then
+Target = getFightTarget()
+end
+
+if Target and Target.Character then
+
+local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+local eroot = Target.Character:FindFirstChild("HumanoidRootPart")
+
+if hrp and eroot then
+
+hrp.AssemblyLinearVelocity = Vector3.new(0,0,0)
+hrp.CFrame = eroot.CFrame + Vector3.new(0,TeleportHeight,0)
+
+end
+
+end
+
+end)
+
+-- WALLBANG LOOP
+RunService.RenderStepped:Connect(function()
+
+if not Wallbang then return end
+
+if not isTargetValid(Target) then
+Target = getFightTarget()
+end
+
+if Target and Target.Character and Target.Character:FindFirstChild("Head") then
+
+camera.CFrame = CFrame.new(camera.CFrame.Position, Target.Character.Head.Position)
+
+end
+
+end)
